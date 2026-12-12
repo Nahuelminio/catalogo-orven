@@ -1,26 +1,32 @@
-import { formatPrecio } from "../utils/precio";
+import { useState } from "react";
+import { formatPrecio, tienePrecio, CONSULTAR_PRECIO } from "../utils/precio";
+import { optimizar } from "../utils/imagen";
+import { prefetchProducto } from "../services/admin";
 
 export default function TarjetaProducto({ producto, modo, seccion, onAgregar, onVerDetalle }) {
   const { nombre, descripcion, precio_minorista, precio_mayorista, foto, marca, categoria, stock, tipo_seccion } = producto;
   const precio = modo === "mayorista" ? precio_mayorista : precio_minorista;
   const precioFormateado = formatPrecio(precio, modo);
-  const agotado   = seccion === "stock" && tipo_seccion === "stock" && (stock || 0) === 0;
-  const stockBajo = !agotado && tipo_seccion === "stock" && stock > 0 && stock <= 2;
+  const sinPrecio = !tienePrecio(precio);
+  const sinStock = (stock || 0) <= 0;                       // sin unidades = no lo tengo
+  const aPedido  = sinStock && tipo_seccion === "pedido";   // no lo tengo pero se puede encargar
+  const agotado  = sinStock && !aPedido;                    // no lo tengo y no se ofrece a pedido
+  const [imgRota, setImgRota] = useState(false);
+
+  // Precarga la galería + foto grande al pasar el mouse / tocar, así abre al instante
+  const precargar = () => prefetchProducto(producto.id, foto);
 
   return (
-    <div className={`tarjeta${agotado ? " agotado" : ""}`}>
+    <div className={`tarjeta${agotado ? " agotado" : ""}`}
+      onMouseEnter={precargar} onTouchStart={precargar}>
       <div className="tarjeta-imagen" onClick={onVerDetalle} style={{ cursor: "pointer" }}>
-        {foto ? (
-          <img src={foto} alt={nombre} loading="lazy" />
+        {foto && !imgRota ? (
+          <img src={optimizar(foto, 500)} alt={nombre} loading="lazy" onError={() => setImgRota(true)} />
         ) : (
           <div className="sin-imagen">📷</div>
         )}
-        {stockBajo && (
-          <span className="chip-ultimo">
-            {stock === 1 ? "¡Último!" : `Últimos ${stock}`}
-          </span>
-        )}
         {agotado && <span className="chip-agotado">Agotado</span>}
+        {aPedido && <span className="chip-pedido">A pedido</span>}
       </div>
       <div className="tarjeta-info">
         <span className="tarjeta-marca">{marca}</span>
@@ -28,14 +34,16 @@ export default function TarjetaProducto({ producto, modo, seccion, onAgregar, on
         <span className="tarjeta-cat">{categoria}</span>
         {descripcion && <p className="tarjeta-desc">{descripcion}</p>}
         <div className="tarjeta-footer">
-          {precioFormateado && (
-            <p className="tarjeta-precio">{precioFormateado}</p>
+          {sinPrecio ? (
+            <p className="tarjeta-precio tarjeta-precio-consultar">{CONSULTAR_PRECIO}</p>
+          ) : (
+            precioFormateado && <p className="tarjeta-precio">{precioFormateado}</p>
           )}
           {agotado ? (
             <span className="btn-agotado">Sin stock</span>
           ) : (
             <button className="btn-agregar" onClick={() => onAgregar(producto)}>
-              + Agregar
+              {sinPrecio ? "+ Consultar" : aPedido ? "+ Encargar" : "+ Agregar"}
             </button>
           )}
         </div>

@@ -1,6 +1,6 @@
-import { formatPrecio } from "../utils/precio";
+import { formatPrecio, tienePrecio, CONSULTAR_PRECIO } from "../utils/precio";
 
-const WA_NUMERO = "5493764216818";
+const WA_NUMERO = "543764132700";
 
 export default function CarritoDrawer({ items, total, onCambiar, onEliminar, onVaciar, onCerrar, modo }) {
   const enviarWhatsapp = () => {
@@ -8,20 +8,23 @@ export default function CarritoDrawer({ items, total, onCambiar, onEliminar, onV
 
     const lineas = items
       .map((i) => {
-        const precioUnit = formatPrecio(i.precio, modo);
-        const precioTotal = formatPrecio(i.precio * i.cantidad, modo);
-        return `• ${i.nombre} x${i.cantidad} — ${precioTotal}`;
+        const precioTotal = tienePrecio(i.precio)
+          ? formatPrecio(i.precio * i.cantidad, modo)
+          : "a consultar";
+        const aPedido = (i.stock || 0) <= 0 && i.tipo_seccion === "pedido";
+        const etiqueta = aPedido ? " (a pedido)" : "";
+        return `• ${i.nombre}${etiqueta} x${i.cantidad} — ${precioTotal}`;
       })
       .join("\n");
 
     const tipo = modo === "mayorista" ? "mayorista" : "minorista";
-    const totalFormateado = formatPrecio(total, modo);
+    const totalFormateado = formatPrecio(total, modo) || "a consultar";
     const msg = `Hola! Quiero hacer el siguiente pedido (${tipo}):\n\n${lineas}\n\n*Total: ${totalFormateado}*`;
     const url = `https://wa.me/${WA_NUMERO}?text=${encodeURIComponent(msg)}`;
     window.open(url, "_blank");
   };
 
-  const totalFormateado = formatPrecio(total, modo);
+  const totalFormateado = formatPrecio(total, modo) || "a consultar";
 
   return (
     <>
@@ -44,9 +47,16 @@ export default function CarritoDrawer({ items, total, onCambiar, onEliminar, onV
                   )}
                   <div className="carrito-item-body">
                     <div className="carrito-item-info">
-                      <span className="carrito-item-nombre">{item.nombre}</span>
+                      <span className="carrito-item-nombre">
+                        {item.nombre}
+                        {(item.stock || 0) <= 0 && item.tipo_seccion === "pedido" && (
+                          <span className="carrito-item-pedido">A pedido</span>
+                        )}
+                      </span>
                       <span className="carrito-item-precio">
-                        {formatPrecio(item.precio * item.cantidad, modo)}
+                        {tienePrecio(item.precio)
+                          ? formatPrecio(item.precio * item.cantidad, modo)
+                          : CONSULTAR_PRECIO}
                       </span>
                     </div>
                     <div className="carrito-item-controles">
